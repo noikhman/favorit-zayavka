@@ -425,7 +425,7 @@ function applyPaste() {
   });
   if (bad.length && !n) { $('pterr').textContent = 'Не понял строки: ' + bad.slice(0, 3).join('; '); return; }
   closeSheet(); render();
-  if (bad.length) alert('Добавлено ' + n + ' дет. Не понял строки:\n' + bad.join('\n'));
+  if (bad.length) say('Добавлено ' + n + ' дет. Не понял строки:\n' + bad.join('\n'));
 }
 $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
 
