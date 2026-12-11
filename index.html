@@ -586,6 +586,42 @@ async function importExcel(input) {
   } catch (e) { say('Не удалось прочитать файл: ' + e.message); }
 }
 
+// ───────── детали из голосового (бот кладёт их в адрес: #d=…) ─────────
+function importFromHash() {
+  const m = location.hash.match(/[#&]d=([A-Za-z0-9_-]+)/);
+  if (!m) return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  let data;
+  try {
+    const b = m[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(b + '==='.slice((b.length + 3) % 4));
+    data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+  } catch (e) { return; }
+  let last = ''; try { last = localStorage.getItem('raskroy-voice-id') || ''; } catch (e) {}
+  if (!data || !Array.isArray(data.p) || String(data.id) === last) return;      // уже загружали эти детали
+  try { localStorage.setItem('raskroy-voice-id', String(data.id)); } catch (e) {}
+  let mi = S.cur;
+  if (data.m) {
+    const text = String(data.m), matText = text.split(/[\s,]+кромк/i)[0];
+    const hit = matchBoardText(matText, '');
+    const cur = S.mats[S.cur];
+    const mat = (!cur.decor && !S.parts.some(p => p.m === S.cur)) ? cur : (S.mats.push(newMat()), S.mats[S.mats.length - 1]);
+    mi = S.mats.indexOf(mat);
+    if (hit) { mat.decor = hit.decor; mat.item = hit.item; mat.rotate = !NO_ROTATE.some(w => norm(hit.decor).includes(w));
+               if (/без\s+кромк/i.test(text)) mat.edgeNone = true; else autoEdge(mat); }
+    else mat.pending = matText;
+  }
+  let n = 0;
+  for (const p of data.p) {
+    const [h, w, q, es, note] = p;
+    if (!(h > 0 && w > 0)) continue;
+    S.parts.push({ m: mi, h: Math.round(h), w: Math.round(w), q: Math.max(1, q | 0), e: String(es || '0000').padEnd(4, '0').slice(0, 4).split('').map(Number), note: String(note || '').slice(0, 40) });
+    n++;
+  }
+  S.cur = mi;
+  return n;
+}
+
 // ───────── вставка текстом ─────────
 function openPaste() {
   $('sheetbox').innerHTML = `<div class="row" style="justify-content:space-between"><b style="font-size:18px">Список размеров</b><button class="x" aria-label="Закрыть" onclick="closeSheet()">×</button></div>
@@ -617,7 +653,9 @@ $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') close
   catch (e) { $('app').innerHTML = `<div class="load">Не удалось загрузить справочник: ${esc(e.message)}.<br>Закройте и откройте приложение ещё раз.</div>`; return; }
   restore();
   if (!S.mats.length) S.mats.push(newMat());
+  const fromVoice = importFromHash();
   render();
+  if (fromVoice) say(`Из голосового добавлено деталей: ${fromVoice}. Проверьте размеры и кромку.`);
 })();
 </script>
 </body>
