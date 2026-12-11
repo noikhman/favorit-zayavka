@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Заявка на распил — Фаворит</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--acc:#8b1e2d;--acc-d:#6e1623;--acc-l:#f7e9eb;--bg:#f1f2f6;--card:#fff;--txt:#111;--hint:#6d7177;--line:#dfe3e8;--err:#c62828;--err-bg:#fdecec}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:560px;margin:0 auto;padding:16px 12px 110px;display:flex;flex-direction:column;gap:12px}
+h1{margin:4px 4px 0;font-size:22px}
+.sub{margin:0 4px;font-size:14px;color:var(--hint)}
+.card{background:var(--card);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.cap{margin:0;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--hint)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{height:36px;padding:0 14px;border-radius:18px;font-size:14px;font-weight:500;border:1.5px solid var(--line);background:#fff}
+.pill.on{border-color:var(--acc);background:var(--acc-l);color:var(--acc-d)}
+.field{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:10px;padding:0 12px;height:44px}
+.field input{border:0;background:transparent;font-size:16px;flex:1;outline:none;min-width:0}
+.list{display:flex;flex-direction:column;max-height:260px;overflow:auto;border-radius:10px;border:1px solid var(--line)}
+.list button{border:0;border-bottom:1px solid var(--line);background:#fff;text-align:left;padding:11px 12px;font-size:15px;min-height:44px}
+.list button:last-child{border-bottom:0}
+.list small{color:var(--hint)}
+.hint{margin:0;font-size:13px;color:var(--hint)}
+.sel{display:flex;align-items:center;gap:10px;background:var(--bg);border:0;border-radius:10px;padding:10px 12px;text-align:left;min-height:44px;width:100%;font-size:15px}
+.sel span{flex:1}
+.switch{width:52px;height:32px;border-radius:16px;border:0;padding:3px;flex:none;display:flex;background:#c9ced6}
+.switch.on{background:var(--acc);justify-content:flex-end}
+.switch i{width:26px;height:26px;border-radius:13px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.part{display:flex;align-items:center;gap:12px;padding:8px 4px 8px 10px;border-radius:10px;border:0;background:#fff;width:100%;text-align:left}
+.part.bad{background:var(--err-bg)}
+.part .mini{width:34px;height:24px;border-radius:3px;background:#f3eeee;outline:1px solid #d8cfd0;flex:none}
+.part b{font-size:16px}
+.part .meta{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.part .s{font-size:13px;color:var(--hint)}
+.part.bad .s{color:var(--err);font-weight:500}
+.x{border:0;background:transparent;width:44px;height:44px;color:#9aa0a6;font-size:20px}
+.add{display:flex;align-items:center;justify-content:center;height:44px;border:1.5px dashed #d9b3b9;border-radius:10px;background:#fff;color:var(--acc);font-size:15px;font-weight:500}
+.link{height:40px;border:0;background:transparent;color:var(--acc);font-size:14px}
+.tabs{display:flex;gap:8px;overflow:auto}
+.main{position:fixed;left:0;right:0;bottom:0;padding:10px 12px 14px;background:var(--bg)}
+.main button{display:block;width:100%;max-width:560px;margin:0 auto;height:50px;border:0;border-radius:12px;font-size:16px;font-weight:600;color:#fff;background:var(--acc)}
+.main button:disabled{background:#a8a1a2}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.open{display:flex}
+.sheet .box{background:var(--bg);width:100%;max-width:560px;max-height:94vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 12px 20px;display:flex;flex-direction:column;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.grid3 label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--hint)}
+.grid3 input,.note input{height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font-size:18px;font-weight:600;min-width:0;width:100%}
+.note input{font-size:16px;font-weight:400}
+.edgebox{display:grid;grid-template-columns:48px 1fr 48px;grid-template-rows:42px 110px 42px;align-items:center;justify-items:center}
+.side{border:1.5px solid var(--line);background:#fff;color:var(--hint);border-radius:8px;font-size:13px;font-weight:600}
+.side.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.side.h{width:100%;height:34px}.side.v{width:38px;height:100%}
+.plate{width:calc(100% - 16px);height:96px;background:#f3eeee;display:flex;align-items:center;justify-content:center;font-weight:600;color:#4a3a3c;border:4px solid var(--line)}
+textarea{width:100%;min-height:180px;border:1.5px solid var(--line);border-radius:10px;padding:10px;font-size:15px}
+.err{color:var(--err);font-size:13px;margin:0}
+.btn{height:48px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-size:16px;font-weight:600}
+.btn2{height:44px;border:0;border-radius:12px;background:#fff;color:var(--acc);font-size:15px;font-weight:500}
+.load{padding:40px 16px;text-align:center;color:var(--hint)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="load">Загружаю справочник материалов…</div></div>
+<div class="main" id="mainbar" style="display:none"><button id="send"></button></div>
+<div class="sheet" id="sheet"><div class="box" id="sheetbox"></div></div>
+
+<script>
+// ───────── настройки ─────────
+const GSHEET_ID = '1F1_QaryEVSuEq2n1D5MVLaiujkU9eg8vnKA2eBOTOcE';
+const BOARD_SHEETS = ['ДСП', 'Панели МДФ', 'ДВП', 'Столешницы'];
+const EDGE_SHEET = 'Кромка';
+const TRIM = 15;                       // торцовка, мм с каждой стороны (как в боте)
+const NO_ROTATE = ['дуб','орех','ясень','бук','вяз','клен','клён','сосна','акация','венге','ольха','груша','вишня','тик','wood','вуд','текстур'];
+const MAX_BYTES = 4000;                // лимит Telegram sendData — 4096 байт
+
+const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData !== undefined ? Telegram.WebApp : null;
+const inTg = !!(tg && tg.initData);
+if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#8b1e2d'); tg.setBackgroundColor('#f1f2f6'); } catch (e) {} }
+
+// ───────── утилиты ─────────
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[×x*]/g, 'х').replace(/\s+/g, ' ').trim();
+const decorOf = (name) => String(name).replace(/\s*\([^()]*\)\s*$/, '').trim();
+const charOf = (name) => { const m = String(name).match(/\(([^()]*)\)\s*$/); return m ? m[1] : ''; };
+const baseWords = (s) => norm(s).replace(/^(дсп|лдсп|мдф|двп|панель|кромка)\s+(пвх|abs|арк\S*)?\s*/, '')
+  .split(/[\s()]+/).filter(w => w.length >= 3 && !/^\d+$/.test(w));
+function parseCsv(text) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(f); f = ''; }
+    else if (ch === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+    else if (ch !== '\r') f += ch;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+async function sheet(name) {
+  const url = `https://docs.google.com/spreadsheets/d/${GSHEET_ID}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(name)}`;
+  const r = await fetch(url, { cache: 'no-store' });
+  const t = await r.text();
+  if (/^\s*</.test(t)) throw new Error('таблица не открыта по ссылке');
+  return parseCsv(t);
+}
+
+// ───────── справочник ─────────
+let BOARDS = [], EDGES = [], EDGE_MAP = [];
+function boardItem(r, sheetName) {
+  const name = (r[4] || '').trim() || (r[0] || '').trim();
+  if (name.length < 3 || name.startsWith('(')) return null;
+  const it = { name, code: /^\d+$/.test((r[1] || '').trim()) ? r[1].trim() : '', stock: !/нет в наличии/i.test(r[2] || ''), sheet: sheetName };
+  it.decor = decorOf(name);
+  const sz = name.match(/(\d{3,4})\s*[хxX×*]\s*(\d{3,4})/);
+  if (sz) { it.L = Math.max(+sz[1], +sz[2]); it.W = Math.min(+sz[1], +sz[2]); }
+  const th = [...name.matchAll(/(\d+(?:[.,]\d+)?)\s*мм/g)].map(m => parseFloat(m[1].replace(',', '.'))).find(v => v >= 2 && v <= 100);
+  if (th) it.t = th;
+  return it;
+}
+function edgeItem(r) {
+  const name = (r[4] || '').trim() || (r[0] || '').trim();
+  if (name.length < 3 || name.startsWith('(')) return null;
+  const m = charOf(name).match(/(\d{2,3})\s*[хxX×*]\s*(\d+(?:[.,]\d+)?)/);
+  return { name, code: /^\d+$/.test((r[1] || '').trim()) ? r[1].trim() : '', decor: decorOf(name),
+           size: m ? `${m[1]}х${m[2].replace('.', ',')}` : '', stock: !/нет в наличии/i.test(r[2] || '') };
+}
+async function loadCatalog() {
+  const [boardRows, edgeRows, map] = await Promise.all([
+    Promise.all(BOARD_SHEETS.map(s => sheet(s).then(rows => rows.map(r => boardItem(r, s)).filter(Boolean)))),
+    sheet(EDGE_SHEET),
+    fetch('edge_map.json').then(r => r.ok ? r.json() : []).catch(() => []),
+  ]);
+  BOARDS = boardRows.flat();
+  const seen = new Set();
+  EDGES = edgeRows.map(edgeItem).filter(e => e && !seen.has(e.name) && seen.add(e.name));
+  EDGE_MAP = map;
+}
+const sizeKey = (s) => { const m = s.match(/(\d+)х([\d,]+)/); return m ? +m[1] * 100 + parseFloat(m[2].replace(',', '.')) : 1e9; };
+
+function searchDecors(q) {
+  const ws = norm(q).split(' ').filter(Boolean);
+  if (!ws.length) return [];
+  const out = new Map();
+  for (const b of BOARDS) {
+    const n = norm(b.name);
+    if (ws.every(w => n.includes(w))) {
+      const d = out.get(b.decor) || { decor: b.decor, sheet: b.sheet, ts: new Set() };
+      if (b.t) d.ts.add(b.t); out.set(b.decor, d);
+    }
+  }
+  return [...out.values()].slice(0, 30);
+}
+function recommendEdges(boardDecor) {
+  const decors = []; const seen = new Set();
+  for (const e of EDGES) { const k = norm(e.decor); if (!seen.has(k)) { seen.add(k); decors.push(e.decor); } }
+  const find = (en) => {
+    const n = norm(en), ex = decors.filter(d => norm(d) === n);
+    if (ex.length) return ex;
+    const ws = baseWords(en);
+    return ws.length ? decors.filter(d => ws.every(w => norm(d).includes(w))).slice(0, 3) : [];
+  };
+  const out = [];
+  const row = EDGE_MAP.find(r => norm(r.dsp_name) === norm(boardDecor));
+  if (row) for (const en of [...row.edges, ...(row.reserve ? [row.reserve] : [])]) find(en).forEach(d => out.push({ d, star: true }));
+  const ws = baseWords(boardDecor);
+  if (ws.length) {
+    const same = decors.filter(d => ws.every(w => norm(d).includes(w)));
+    same.sort((a, b) => (JSON.stringify(baseWords(a).sort()) !== JSON.stringify(ws.slice().sort())) - (JSON.stringify(baseWords(b).sort()) !== JSON.stringify(ws.slice().sort())) || a.length - b.length);
+    same.forEach(d => out.push({ d, star: false }));
+  }
+  const res = [], keys = new Set();
+  for (const o of out) if (!keys.has(norm(o.d))) { keys.add(norm(o.d)); res.push(o); }
+  return res;
+}
+const edgeSizes = (decor) => [...new Set(EDGES.filter(e => norm(e.decor) === norm(decor)).map(e => e.size).filter(Boolean))].sort((a, b) => sizeKey(a) - sizeKey(b));
+const edgeFor = (decor, size) => EDGES.find(e => norm(e.decor) === norm(decor) && e.size === size) || EDGES.find(e => norm(e.decor) === norm(decor));
+
+// ───────── состояние ─────────
+const S = { mats: [], cur: 0, parts: [], search: '', edgeSearch: '', edgeOpen: false };
+function newMat() { return { decor: '', item: null, rotate: true, rotateSet: false, edgeNone: false, edgeDecor: '', edgeSize: '', edgeItem: null }; }
+function curMat() { return S.mats[S.cur]; }
+function usable(m) { const it = m.item || {}; return [(it.L || 2800) - 2 * TRIM, (it.W || 2070) - 2 * TRIM]; }
+function fits(p) {
+  const m = S.mats[p.m]; if (!m || !m.item) return true;
+  const [UL, UW] = usable(m);
+  return (p.h <= UL && p.w <= UW) || (m.rotate && p.w <= UL && p.h <= UW);
+}
+function save() { try { localStorage.setItem('raskroy-zayavka', JSON.stringify({ mats: S.mats, parts: S.parts, cur: S.cur })); } catch (e) {} }
+function restore() { try { const d = JSON.parse(localStorage.getItem('raskroy-zayavka') || 'null'); if (d && d.mats && d.mats.length) { S.mats = d.mats; S.parts = d.parts || []; S.cur = Math.min(d.cur || 0, d.mats.length - 1); } } catch (e) {} }
+
+// ───────── выбор материала ─────────
+function pickDecor(decor) {
+  const m = curMat();
+  m.decor = decor; S.search = '';
+  const items = BOARDS.filter(b => b.decor === decor);
+  const ts = [...new Set(items.map(b => b.t).filter(Boolean))];
+  m.item = ts.length === 1 || !ts.length ? (items.find(b => b.L) || items[0]) : null;
+  if (!m.rotateSet) m.rotate = !NO_ROTATE.some(w => norm(decor).includes(w));
+  if (!m.edgeDecor && !m.edgeNone) { const rec = recommendEdges(decor); if (rec.length) chooseEdgeDecor(rec[0].d, true); }
+  render();
+}
+function pickThick(t) { const m = curMat(); const items = BOARDS.filter(b => b.decor === m.decor && b.t === t); m.item = items.find(b => b.L) || items[0]; render(); }
+function chooseEdgeDecor(d, silent) {
+  const m = curMat(); m.edgeDecor = d; m.edgeNone = false; S.edgeOpen = false; S.edgeSearch = '';
+  const sz = edgeSizes(d); m.edgeSize = sz.includes('22х0,8') ? '22х0,8' : (sz[0] || ''); m.edgeItem = edgeFor(d, m.edgeSize) || null;
+  if (!silent) render();
+}
+function chooseEdgeSize(z) { const m = curMat(); m.edgeSize = z; m.edgeItem = edgeFor(m.edgeDecor, z) || null; render(); }
+
+// ───────── экран заявки ─────────
+function render() {
+  save();
+  const m = curMat();
+  let h = `<h1>Заявка на распил</h1><p class="sub">Фаворит · предварительный расчёт</p>`;
+
+  if (S.mats.length > 1) {
+    h += `<div class="tabs">` + S.mats.map((x, i) =>
+      `<button class="pill ${i === S.cur ? 'on' : ''}" onclick="S.cur=${i};render()">${esc(x.decor || 'Материал ' + (i + 1))}</button>`).join('') + `</div>`;
+  }
+
+  // материал
+  h += `<section class="card"><p class="cap">Материал</p>`;
+  if (!m.decor || S.search) {
+    h += `<label class="field"><input id="q" placeholder="Цвет или название: белый гладкий, сонома…" value="${esc(S.search)}" oninput="S.search=this.value;renderSearch()" autocomplete="off"></label><div id="res"></div>`;
+  } else {
+    h += `<button class="sel" onclick="S.search=' ';render();setTimeout(()=>{const q=$('q');q.value='';q.focus()},0)"><span><b>${esc(m.decor)}</b></span><small style="color:var(--hint)">изменить</small></button>`;
+    const ts = [...new Set(BOARDS.filter(b => b.decor === m.decor).map(b => b.t).filter(Boolean))].sort((a, b) => a - b);
+    if (ts.length > 1) h += `<div class="row">` + ts.map(t => `<button class="pill ${m.item && m.item.t === t ? 'on' : ''}" onclick="pickThick(${t})">${t} мм</button>`).join('') + `</div>`;
+    if (m.item) {
+      const [UL, UW] = usable(m);
+      h += `<p class="hint">${esc(m.item.name)}${m.item.stock ? '' : ' · <b style="color:var(--err)">нет в наличии</b>'}<br>Деталь не больше <b style="color:#000">${UL} × ${UW}</b> мм</p>`;
+    } else h += `<p class="hint">Выберите толщину</p>`;
+  }
+  h += `</section>`;
+
+  if (m.item) {
+    // кромка
+    h += `<section class="card"><p class="cap">Кромка</p>`;
+    if (m.edgeNone) {
+      h += `<button class="sel" onclick="S.edgeOpen=true;render()"><span>Без кромки</span><small style="color:var(--hint)">изменить</small></button>`;
+    } else if (m.edgeDecor && !S.edgeOpen) {
+      const star = recommendEdges(m.decor).some(o => o.star && norm(o.d) === norm(m.edgeDecor));
+      h += `<button class="sel" onclick="S.edgeOpen=true;render()"><span>${star ? '⭐ ' : ''}${esc(m.edgeDecor)}</span><small style="color:var(--hint)">изменить</small></button>`;
+      const sz = edgeSizes(m.edgeDecor);
+      if (sz.length > 1) h += `<div class="row">` + sz.map(z => `<button class="pill ${m.edgeSize === z ? 'on' : ''}" onclick="chooseEdgeSize('${z}')">${z}</button>`).join('') + `</div>`;
+    }
+    if (S.edgeOpen || (!m.edgeDecor && !m.edgeNone)) {
+      const rec = recommendEdges(m.decor);
+      const q = norm(S.edgeSearch);
+      let opts = rec.map(o => ({ d: o.d, star: o.star }));
+      if (q) { const seen = new Set(); opts = EDGES.filter(e => q.split(' ').every(w => norm(e.name).includes(w))).filter(e => !seen.has(norm(e.decor)) && seen.add(norm(e.decor))).slice(0, 30).map(e => ({ d: e.decor })); }
+      h += `<label class="field"><input placeholder="Другой цвет кромки…" value="${esc(S.edgeSearch)}" oninput="S.edgeSearch=this.value;render();const i=document.querySelector('[data-eq]');i.focus();i.setSelectionRange(99,99)" data-eq autocomplete="off"></label>`;
+      h += `<div class="list">` + opts.map(o => `<button onclick='chooseEdgeDecor(${JSON.stringify(o.d)})'>${o.star ? '⭐ ' : ''}${esc(o.d)}</button>`).join('') +
+           `<button onclick="curMat().edgeNone=true;S.edgeOpen=false;render()">Без кромки</button></div>`;
+      if (!q && rec.some(o => o.star)) h += `<p class="hint">⭐ — по таблице соответствия</p>`;
+    }
+    h += `</section>`;
+
+    // поворот
+    h += `<section class="card" style="flex-direction:row;align-items:center"><div style="flex:1"><b>Поворот деталей</b><p class="hint">${m.rotate ? 'Включён — раскрой экономнее' : 'Выключен — длина вдоль листа'}</p></div>
+      <button class="switch ${m.rotate ? 'on' : ''}" aria-label="Поворот деталей" aria-pressed="${m.rotate}" onclick="curMat().rotate=!curMat().rotate;curMat().rotateSet=true;render()"><i></i></button></section>`;
+
+    // детали
+    const mine = S.parts.map((p, i) => ({ p, i })).filter(x => x.p.m === S.cur);
+    const pcs = mine.reduce((a, x) => a + x.p.q, 0);
+    h += `<section class="card" style="gap:4px"><div class="row" style="justify-content:space-between;padding-bottom:6px"><p class="cap">Детали</p><span class="hint">${mine.length} поз. · ${pcs} шт</span></div>`;
+    for (const { p, i } of mine) {
+      const ok = fits(p), [UL, UW] = usable(m);
+      const sides = ['Д1', 'Д2', 'Ш1', 'Ш2'].filter((_, k) => p.e[k]);
+      const bar = (k) => p.e[k] ? 'var(--acc)' : 'transparent';
+      const sub = ok ? ((sides.length ? 'кромка ' + sides.join(' ') : 'без кромки') + (p.note ? ' · ' + esc(p.note) : ''))
+                     : `Больше листа — максимум ${UL} × ${UW}` + (m.rotate ? '' : ' (поворот выключен)');
+      h += `<div class="part ${ok ? '' : 'bad'}"><span class="mini" style="border-top:3px solid ${bar(0)};border-bottom:3px solid ${bar(1)};border-left:3px solid ${bar(2)};border-right:3px solid ${bar(3)}"></span>
+        <button class="meta" style="border:0;background:transparent;text-align:left;padding:0" onclick="openPart(${i})"><b>${p.h} × ${p.w} <span style="font-weight:400;color:var(--hint)">· ${p.q} шт</span></b><span class="s">${sub}</span></button>
+        <button class="x" aria-label="Удалить деталь" onclick="S.parts.splice(${i},1);render()">×</button></div>`;
+    }
+    h += `<button class="add" onclick="openPart(-1)">+ Добавить деталь</button>
+      <button class="link" onclick="openPaste()">Вставить список размеров текстом</button></section>`;
+    h += `<button class="btn2" onclick="S.mats.push(newMat());S.cur=S.mats.length-1;render()">+ Ещё материал</button>`;
+    if (S.mats.length > 1) h += `<button class="link" style="color:var(--err)" onclick="removeMat()">Убрать этот материал</button>`;
+  }
+  $('app').innerHTML = h;
+  if (S.search || !m.decor) { renderSearch(); const q = $('q'); if (q && document.activeElement !== q && S.search) { q.focus(); q.setSelectionRange(99, 99); } }
+  updateMain();
+}
+function renderSearch() {
+  const el = $('res'); if (!el) return;
+  const r = searchDecors(S.search);
+  el.innerHTML = S.search.trim() ? (r.length ? `<div class="list">` + r.map(d =>
+    `<button onclick='pickDecor(${JSON.stringify(d.decor)})'>${esc(d.decor)} <small>· ${esc(d.sheet)}${d.ts.size ? ' · ' + [...d.ts].sort((a, b) => a - b).join(', ') + ' мм' : ''}</small></button>`).join('') + `</div>`
+    : `<p class="hint">Ничего не нашёл. Попробуйте одно слово: «сонома», «антрацит».</p>`) : '';
+}
+function removeMat() {
+  const i = S.cur;
+  S.parts = S.parts.filter(p => p.m !== i).map(p => ({ ...p, m: p.m > i ? p.m - 1 : p.m }));
+  S.mats.splice(i, 1); S.cur = Math.max(0, i - 1); render();
+}
+
+// ───────── проверка и отправка ─────────
+function problems() {
+  const out = [];
+  if (!S.parts.length) out.push('Добавьте детали');
+  S.mats.forEach((m, i) => {
+    const ps = S.parts.filter(p => p.m === i);
+    if (!ps.length) return;
+    const name = m.decor || 'Материал ' + (i + 1);
+    if (!m.item) out.push(`${name}: выберите материал и толщину`);
+    if (ps.some(p => !fits(p))) out.push('Исправьте детали больше листа');
+    if (ps.some(p => p.e.some(Boolean)) && !m.edgeNone && !m.edgeItem) out.push(`${name}: выберите кромку`);
+  });
+  return out;
+}
+function payload() {
+  const used = [...new Set(S.parts.map(p => p.m))].sort((a, b) => a - b);
+  const idx = new Map(used.map((m, k) => [m, k]));
+  return { v: 1,
+    m: used.map(i => { const m = S.mats[i]; return { n: m.item.name, c: m.item.code, r: m.rotate ? 1 : 0, e: m.edgeNone ? '-' : (m.edgeItem ? m.edgeItem.name : '') }; }),
+    p: S.parts.map(p => [idx.get(p.m), p.h, p.w, p.q, p.e.join(''), (p.note || '').slice(0, 40)]) };
+}
+function updateMain() {
+  const pr = problems(), pcs = S.parts.reduce((a, p) => a + p.q, 0);
+  const text = pr.length ? pr[0] : `Отправить на расчёт · ${pcs} шт`;
+  if (inTg) {
+    $('mainbar').style.display = 'none';
+    tg.MainButton.setParams({ text, color: pr.length ? '#a8a1a2' : '#8b1e2d', text_color: '#ffffff', is_active: !pr.length, is_visible: true });
+  } else {
+    $('mainbar').style.display = 'block';
+    const b = $('send'); b.textContent = text; b.disabled = !!pr.length;
+  }
+}
+function send() {
+  if (problems().length) return;
+  const data = JSON.stringify(payload());
+  if (new TextEncoder().encode(data).length > MAX_BYTES) {
+    alert('Заявка слишком большая для одной отправки. Разделите её на две или пришлите Excel-файлом в чат.');
+    return;
+  }
+  if (inTg) { try { localStorage.removeItem('raskroy-zayavka'); } catch (e) {} tg.sendData(data); }
+  else alert('Откройте приложение кнопкой в чате бота. Данные заявки:\n\n' + data);
+}
+$('send').onclick = send;
+if (tg) tg.MainButton.onClick(send);
+
+// ───────── деталь ─────────
+let ED = null;
+function openPart(i) {
+  const m = curMat();
+  ED = i >= 0 ? { i, ...S.parts[i], e: S.parts[i].e.slice() } : { i: -1, m: S.cur, h: '', w: '', q: 1, e: [0, 0, 0, 0], note: '' };
+  renderPart(); $('sheet').classList.add('open');
+  setTimeout(() => { const f = $('ph'); if (f && i < 0) f.focus(); }, 50);
+}
+function closeSheet() { $('sheet').classList.remove('open'); ED = null; }
+function renderPart() {
+  const m = curMat(), [UL, UW] = usable(m);
+  const side = (k, cls, label) => `<button class="side ${cls} ${ED.e[k] ? 'on' : ''}" aria-pressed="${!!ED.e[k]}" onclick="ED.e[${k}]=ED.e[${k}]?0:1;renderPart()">${label}</button>`;
+  const bar = (k) => ED.e[k] ? 'var(--acc)' : 'var(--line)';
+  const h = +ED.h, w = +ED.w;
+  let err = '';
+  if (h > 0 && w > 0 && !((h <= UL && w <= UW) || (m.rotate && w <= UL && h <= UW))) err = `Больше листа: максимум ${UL} × ${UW} мм` + (m.rotate ? '' : ' (поворот выключен)');
+  $('sheetbox').innerHTML = `
+    <div class="row" style="justify-content:space-between"><b style="font-size:18px">${ED.i >= 0 ? 'Деталь' : 'Новая деталь'}</b><button class="x" aria-label="Закрыть" onclick="closeSheet()">×</button></div>
+    <section class="card"><div class="grid3">
+      <label>Длина, мм<input id="ph" inputmode="numeric" value="${ED.h}" oninput="ED.h=this.value.replace(/\\D/g,'');upd()"></label>
+      <label>Ширина, мм<input id="pw" inputmode="numeric" value="${ED.w}" oninput="ED.w=this.value.replace(/\\D/g,'');upd()"></label>
+      <label>Кол-во<input id="pq" inputmode="numeric" value="${ED.q}" oninput="ED.q=this.value.replace(/\\D/g,'')"></label>
+    </div><p class="hint">Длина — вдоль длины листа. Не больше ${UL} × ${UW}.</p><p class="err" id="perr">${err}</p></section>
+    <section class="card"><p class="cap">Кромка — нажмите на сторону</p>
+      <div class="edgebox"><span></span>${side(0, 'h', 'Д1')}<span></span>${side(2, 'v', 'Ш1')}
+        <div class="plate" style="border-top-color:${bar(0)};border-bottom-color:${bar(1)};border-left-color:${bar(2)};border-right-color:${bar(3)}">${ED.h || '…'} × ${ED.w || '…'}</div>
+        ${side(3, 'v', 'Ш2')}<span></span>${side(1, 'h', 'Д2')}<span></span></div>
+      <div class="row"><button class="pill" onclick="ED.e=[1,1,1,1];renderPart()">По кругу</button><button class="pill" onclick="ED.e=[1,1,0,0];renderPart()">Длинные стороны</button><button class="pill" onclick="ED.e=[1,0,0,0];renderPart()">Одна длинная</button><button class="pill" onclick="ED.e=[0,0,0,0];renderPart()">Без кромки</button></div>
+      <p class="hint">${m.edgeNone ? 'У материала выбрано «без кромки»' : 'Кромка: ' + esc(m.edgeItem ? m.edgeItem.name : 'не выбрана')}</p></section>
+    <label class="card note" style="font-size:13px;color:var(--hint);gap:6px">Примечание<input id="pn" value="${esc(ED.note)}" placeholder="бок, полка, фасад…" oninput="ED.note=this.value"></label>
+    <button class="btn" onclick="savePart()">${ED.i >= 0 ? 'Сохранить' : 'Добавить в заявку'}</button>
+    ${ED.i < 0 ? '<button class="btn2" onclick="savePart(true)">Добавить и ещё одну</button>' : ''}`;
+}
+function upd() {
+  const m = curMat(), [UL, UW] = usable(m), h = +ED.h, w = +ED.w;
+  const bad = h > 0 && w > 0 && !((h <= UL && w <= UW) || (m.rotate && w <= UL && h <= UW));
+  $('perr').textContent = bad ? `Больше листа: максимум ${UL} × ${UW} мм` + (m.rotate ? '' : ' (поворот выключен)') : '';
+  const pl = document.querySelector('.plate'); if (pl) pl.textContent = `${ED.h || '…'} × ${ED.w || '…'}`;
+}
+function savePart(more) {
+  const h = parseInt(ED.h), w = parseInt(ED.w), q = Math.max(1, parseInt(ED.q) || 1);
+  if (!(h > 0 && w > 0)) { $('perr').textContent = 'Укажите длину и ширину'; return; }
+  const p = { m: ED.m, h, w, q, e: ED.e.slice(), note: (ED.note || '').trim() };
+  if (ED.i >= 0) S.parts[ED.i] = p; else S.parts.push(p);
+  render();
+  if (more) { openPart(-1); ED.e = p.e.slice(); renderPart(); } else closeSheet();
+}
+
+// ───────── вставка текстом ─────────
+function openPaste() {
+  $('sheetbox').innerHTML = `<div class="row" style="justify-content:space-between"><b style="font-size:18px">Список размеров</b><button class="x" aria-label="Закрыть" onclick="closeSheet()">×</button></div>
+    <p class="hint">Каждая деталь строкой: <b>длина ширина кол-во</b> [кромка по длине 0–2] [по ширине 0–2] примечание<br>Например: <code>720 560 2 1 1 бок</code></p>
+    <textarea id="pt" placeholder="720 560 2 1 1 бок&#10;720 300 4 1 0 полка"></textarea><p class="err" id="pterr"></p>
+    <button class="btn" onclick="applyPaste()">Добавить детали</button>`;
+  $('sheet').classList.add('open'); setTimeout(() => $('pt').focus(), 50);
+}
+function applyPaste() {
+  let n = 0; const bad = [];
+  $('pt').value.split(/\r?\n/).forEach(line => {
+    if (!line.trim()) return;
+    const tok = line.trim().split(/[\t;]+|\s+/);
+    const nums = []; while (nums.length < 5 && tok.length && /^\d+(?:[.,]\d+)?$/.test(tok[0])) nums.push(parseFloat(tok.shift().replace(',', '.')));
+    const [h, w, q = 1, el = 0, ew = 0] = nums;
+    if (!(h > 0 && w > 0)) { bad.push(line.trim()); return; }
+    const e = [el >= 1 ? 1 : 0, el >= 2 ? 1 : 0, ew >= 1 ? 1 : 0, ew >= 2 ? 1 : 0];
+    S.parts.push({ m: S.cur, h: Math.round(h), w: Math.round(w), q: Math.max(1, Math.round(q)), e, note: tok.join(' ').slice(0, 40) }); n++;
+  });
+  if (bad.length && !n) { $('pterr').textContent = 'Не понял строки: ' + bad.slice(0, 3).join('; '); return; }
+  closeSheet(); render();
+  if (bad.length) alert('Добавлено ' + n + ' дет. Не понял строки:\n' + bad.join('\n'));
+}
+$('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
+
+// ───────── старт ─────────
+(async () => {
+  try { await loadCatalog(); }
+  catch (e) { $('app').innerHTML = `<div class="load">Не удалось загрузить справочник: ${esc(e.message)}.<br>Закройте и откройте приложение ещё раз.</div>`; return; }
+  restore();
+  if (!S.mats.length) S.mats.push(newMat());
+  render();
+})();
+</script>
+</body>
+</html>
