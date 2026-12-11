@@ -41,7 +41,8 @@ h1{margin:4px 4px 0;font-size:22px}
 .x{border:0;background:transparent;width:44px;height:44px;color:#9aa0a6;font-size:20px}
 .add{display:flex;align-items:center;justify-content:center;height:44px;border:1.5px dashed #d9b3b9;border-radius:10px;background:#fff;color:var(--acc);font-size:15px;font-weight:500}
 .link{height:40px;border:0;background:transparent;color:var(--acc);font-size:14px}
-.tabs{display:flex;gap:8px;overflow:auto}
+.tabs{display:flex;gap:8px;overflow:auto;padding-bottom:2px}
+.tabs .pill{white-space:nowrap;flex:none}
 .main{position:fixed;left:0;right:0;bottom:0;padding:10px 12px 14px;background:var(--bg)}
 .main button{display:block;width:100%;max-width:560px;margin:0 auto;height:50px;border:0;border-radius:12px;font-size:16px;font-weight:600;color:#fff;background:var(--acc)}
 .main button:disabled{background:#a8a1a2}
@@ -62,6 +63,12 @@ textarea{width:100%;min-height:180px;border:1.5px solid var(--line);border-radiu
 .btn{height:48px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-size:16px;font-weight:600}
 .btn2{height:44px;border:0;border-radius:12px;background:#fff;color:var(--acc);font-size:15px;font-weight:500}
 .load{padding:40px 16px;text-align:center;color:var(--hint)}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.newbtn{height:36px;padding:0 12px;border-radius:18px;border:1.5px solid var(--acc);background:#fff;color:var(--acc);font-size:14px;font-weight:500;flex:none;margin-top:4px}
+.inp{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--hint)}
+.inp input{height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;color:var(--txt);width:100%}
+.inp input.bad{border-color:var(--err)}
+.filebtn{display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:10px;background:var(--acc-l);color:var(--acc-d);font-size:15px;font-weight:500;cursor:pointer}
 </style>
 </head>
 <body>
@@ -186,7 +193,7 @@ const edgeSizes = (decor) => [...new Set(EDGES.filter(e => norm(e.decor) === nor
 const edgeFor = (decor, size) => EDGES.find(e => norm(e.decor) === norm(decor) && e.size === size) || EDGES.find(e => norm(e.decor) === norm(decor));
 
 // ───────── состояние ─────────
-const S = { mats: [], cur: 0, parts: [], search: '', edgeSearch: '', edgeOpen: false };
+const S = { mats: [], cur: 0, parts: [], search: '', edgeSearch: '', edgeOpen: false, client: { name: '', phone: '' } };
 function newMat() { return { decor: '', item: null, rotate: true, rotateSet: false, edgeNone: false, edgeDecor: '', edgeSize: '', edgeItem: null }; }
 function curMat() { return S.mats[S.cur]; }
 function usable(m) { const it = m.item || {}; return [(it.L || 2800) - 2 * TRIM, (it.W || 2070) - 2 * TRIM]; }
@@ -195,13 +202,29 @@ function fits(p) {
   const [UL, UW] = usable(m);
   return (p.h <= UL && p.w <= UW) || (m.rotate && p.w <= UL && p.h <= UW);
 }
-function save() { try { localStorage.setItem('raskroy-zayavka', JSON.stringify({ mats: S.mats, parts: S.parts, cur: S.cur })); } catch (e) {} }
-function restore() { try { const d = JSON.parse(localStorage.getItem('raskroy-zayavka') || 'null'); if (d && d.mats && d.mats.length) { S.mats = d.mats; S.parts = d.parts || []; S.cur = Math.min(d.cur || 0, d.mats.length - 1); } } catch (e) {} }
+function save() { try { localStorage.setItem('raskroy-zayavka', JSON.stringify({ mats: S.mats, parts: S.parts, cur: S.cur, client: S.client })); } catch (e) {} }
+function restore() {
+  try {
+    const d = JSON.parse(localStorage.getItem('raskroy-zayavka') || 'null');
+    if (d && d.client) S.client = d.client;
+    if (d && d.mats && d.mats.length) { S.mats = d.mats; S.parts = d.parts || []; S.cur = Math.min(d.cur || 0, d.mats.length - 1); }
+  } catch (e) {}
+  const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;     // имя из Telegram — как подсказка
+  if (!S.client.name && u) S.client.name = [u.first_name, u.last_name].filter(Boolean).join(' ');
+}
+const phoneOk = (t) => (String(t).match(/\d/g) || []).length >= 7;
+function setClient(k, v) { S.client[k] = v; save(); updateMain(); }
+function newOrder() {
+  const go = () => { S.mats = [newMat()]; S.cur = 0; S.parts = []; S.search = ''; S.edgeOpen = false; S.client = { name: '', phone: '' }; render(); window.scrollTo(0, 0); };
+  if (!S.parts.length && !S.client.phone) return go();
+  if (inTg && tg.showConfirm) tg.showConfirm('Начать новый заказ? Текущая заявка и данные покупателя очистятся.', ok => ok && go());
+  else if (confirm('Начать новый заказ? Текущая заявка и данные покупателя очистятся.')) go();
+}
 
 // ───────── выбор материала ─────────
 function pickDecor(decor) {
   const m = curMat();
-  m.decor = decor; S.search = '';
+  m.decor = decor; m.pending = ''; S.search = '';
   const items = BOARDS.filter(b => b.decor === decor);
   const ts = [...new Set(items.map(b => b.t).filter(Boolean))];
   m.item = ts.length === 1 || !ts.length ? (items.find(b => b.L) || items[0]) : null;
@@ -221,7 +244,12 @@ function chooseEdgeSize(z) { const m = curMat(); m.edgeSize = z; m.edgeItem = ed
 function render() {
   save();
   const m = curMat();
-  let h = `<h1>Заявка на распил</h1><p class="sub">Фаворит · предварительный расчёт</p>`;
+  if (!m.decor && !S.search && m.pending) S.search = m.pending;
+  let h = `<div class="top"><div><h1>Заявка на распил</h1><p class="sub">Фаворит · предварительный расчёт</p></div>
+    <button class="newbtn" onclick="newOrder()">Новый заказ</button></div>`;
+  h += `<section class="card"><p class="cap">Покупатель</p>
+    <label class="inp">ФИО<input value="${esc(S.client.name)}" placeholder="Иванов Иван Иванович" autocomplete="name" oninput="setClient('name',this.value)"></label>
+    <label class="inp">Телефон<input value="${esc(S.client.phone)}" type="tel" inputmode="tel" placeholder="+373 …" autocomplete="tel" oninput="setClient('phone',this.value)"></label></section>`;
 
   if (S.mats.length > 1) {
     h += `<div class="tabs">` + S.mats.map((x, i) =>
@@ -241,6 +269,7 @@ function render() {
       h += `<p class="hint">${esc(m.item.name)}${m.item.stock ? '' : ' · <b style="color:var(--err)">нет в наличии</b>'}<br>Деталь не больше <b style="color:#000">${UL} × ${UW}</b> мм</p>`;
     } else h += `<p class="hint">Выберите толщину</p>`;
   }
+  if (!m.item && !S.parts.length) h += `<label class="filebtn">📄 Загрузить Excel с деталями<input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="importExcel(this)"></label>`;
   h += `</section>`;
 
   if (m.item) {
@@ -285,6 +314,7 @@ function render() {
         <button class="x" aria-label="Удалить деталь" onclick="S.parts.splice(${i},1);render()">×</button></div>`;
     }
     h += `<button class="add" onclick="openPart(-1)">+ Добавить деталь</button>
+      <label class="filebtn">📄 Загрузить Excel<input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="importExcel(this)"></label>
       <button class="link" onclick="openPaste()">Вставить список размеров текстом</button></section>`;
     h += `<button class="btn2" onclick="S.mats.push(newMat());S.cur=S.mats.length-1;render()">+ Ещё материал</button>`;
     if (S.mats.length > 1) h += `<button class="link" style="color:var(--err)" onclick="removeMat()">Убрать этот материал</button>`;
@@ -309,6 +339,8 @@ function removeMat() {
 // ───────── проверка и отправка ─────────
 function problems() {
   const out = [];
+  if (S.client.name.trim().length < 3) out.push('Укажите ФИО покупателя');
+  if (!phoneOk(S.client.phone)) out.push('Укажите телефон покупателя');
   if (!S.parts.length) out.push('Добавьте детали');
   S.mats.forEach((m, i) => {
     const ps = S.parts.filter(p => p.m === i);
@@ -323,7 +355,7 @@ function problems() {
 function payload() {
   const used = [...new Set(S.parts.map(p => p.m))].sort((a, b) => a - b);
   const idx = new Map(used.map((m, k) => [m, k]));
-  return { v: 1,
+  return { v: 1, c: { n: S.client.name.trim().slice(0, 80), t: S.client.phone.trim().slice(0, 30) },
     m: used.map(i => { const m = S.mats[i]; return { n: m.item.name, c: m.item.code, r: m.rotate ? 1 : 0, e: m.edgeNone ? '-' : (m.edgeItem ? m.edgeItem.name : '') }; }),
     p: S.parts.map(p => [idx.get(p.m), p.h, p.w, p.q, p.e.join(''), (p.note || '').slice(0, 40)]) };
 }
@@ -402,6 +434,156 @@ function savePart(more) {
   if (ED.i >= 0) S.parts[ED.i] = p; else S.parts.push(p);
   render();
   if (more) { openPart(-1); ED.e = p.e.slice(); renderPart(); } else closeSheet();
+}
+
+// ───────── Excel (как «Загрузить из Excel» в раскрое) ─────────
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((ok, fail) => { const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; sc.onload = ok; sc.onerror = () => fail(new Error('не загрузилась библиотека Excel')); document.head.appendChild(sc); });
+}
+// Форматы: 1) с заголовками; 2) файл на раскрой «V | № | Материал | Высота | Ширина | Кол-во | Толщина | Примечание»;
+// 3) без заголовков: A=Длина, B=Ширина, C=Кол-во.
+function parseExcelRows(rows) {
+  if (!rows || !rows.length) return [];
+  const num = v => parseFloat(String(v == null ? '' : v).replace(',', '.').replace(/\s/g, ''));
+  const edgeV = v => { const n = parseInt(v); return n >= 0 && n <= 2 ? n : 0; };
+  const ok = (h, w, q) => h > 0 && w > 0 && q > 0 && h <= 10000 && w <= 10000;
+  for (let hr = 0; hr < Math.min(10, rows.length); hr++) {
+    const first = (rows[hr] || []).map(v => String(v).toLowerCase().trim());
+    if (!first.some(v => /высот|длин|ширин|кол/.test(v))) continue;
+    const used = new Set();
+    const findIdx = (patterns, edge) => {
+      for (let i = 0; i < first.length; i++) {
+        if (used.has(i)) continue;
+        if (!edge && first[i].includes('кром')) continue;
+        if (patterns.some(p => first[i].includes(p))) { used.add(i); return i; }
+      }
+      return -1;
+    };
+    const sideI = ['д1', 'д2', 'ш1', 'ш2'].map(sfx => {
+      const i = first.findIndex((v, j) => !used.has(j) && new RegExp('^(кромка|кр)?' + sfx[0] + '(лина|ирина)?' + sfx[1] + '$').test(v.replace(/[\s.]/g, '')));
+      if (i >= 0) used.add(i);
+      return i;
+    });
+    const hasSides = sideI.some(i => i >= 0);
+    const sideV = v => { const s = String(v == null ? '' : v).trim(); return !(!s || /^(0|-|—|нет)$/i.test(s)); };
+    const eI = findIdx(['кромка д', 'кр. д', 'кр.д', 'кр д'], true);
+    const fI = findIdx(['кромка ш', 'кр. ш', 'кр.ш', 'кр ш'], true);
+    const hI = findIdx(['высот', 'длин', 'дл.', 'выс.', '[l]']);
+    const wI = findIdx(['ширин', 'ш.', '[w]']);
+    const qI = findIdx(['кол-во', 'кол.', 'количеств', 'кол ']);
+    const posI = findIdx(['позиция', 'поз.', '№']);
+    const matI = findIdx(['материал']);
+    const tI = findIdx(['толщин']);
+    const nI = findIdx(['примечан', 'название', 'наименование']);
+    if (hI < 0 || wI < 0 || qI < 0) continue;
+    const res = [];
+    for (let i = hr + 1; i < rows.length; i++) {
+      const r = rows[i]; if (!r) continue;
+      const h = num(r[hI]), w = num(r[wI]), q = parseInt(r[qI]);
+      if (!ok(h, w, q)) continue;
+      const material = matI >= 0 ? String(r[matI] || '').trim() : '';
+      if (/пленк|плёнк/i.test(material)) continue;
+      const d = { h, w, q, material, thick: tI >= 0 ? num(r[tI]) || '' : '', note: nI >= 0 ? String(r[nI] || '').trim() : '',
+                  e: [0, 0, 0, 0] };
+      if (hasSides) d.e = sideI.map(j => j >= 0 && sideV(r[j]) ? 1 : 0);
+      else { const eh = eI >= 0 ? edgeV(r[eI]) : 0, ew = fI >= 0 ? edgeV(r[fI]) : 0; d.e = [eh >= 1 ? 1 : 0, eh >= 2 ? 1 : 0, ew >= 1 ? 1 : 0, ew >= 2 ? 1 : 0]; }
+      res.push(d);
+    }
+    if (res.length) return res;
+  }
+  const resB = [];
+  rows.forEach(row => {
+    if (!row || row.length < 6) return;
+    const marker = String(row[0]).trim().toUpperCase(), material = String(row[2] || '').trim();
+    if (!(marker === 'V' || (material && isNaN(num(material)) && !isNaN(num(row[3]))))) return;
+    if (/пленк|плёнк/i.test(material)) return;
+    const h = num(row[3]), w = num(row[4]), q = parseInt(row[5]);
+    if (!ok(h, w, q)) return;
+    resB.push({ h, w, q, material, thick: num(row[6]) || '', note: String(row[7] || '').trim(), e: [0, 0, 0, 0] });
+  });
+  if (resB.length) return resB;
+  const resC = [];
+  rows.forEach(row => {
+    if (!row || row.length < 3) return;
+    const h = num(row[0]), w = num(row[1]), q = parseInt(row[2]);
+    if (!ok(h, w, q) || h < 50 || h > 5000 || w < 50 || w > 5000) return;
+    resC.push({ h, w, q, material: '', thick: '', note: String(row[3] || '').trim(), e: [0, 0, 0, 0] });
+  });
+  return resC;
+}
+// материал из файла → позиция справочника (как catMatch в раскрое, плюс поиск по словам)
+function matchBoardText(text, thick) {
+  const n = norm(text);
+  const exact = BOARDS.find(b => norm(b.name) === n);
+  if (exact) return { decor: exact.decor, item: exact };
+  let t = parseFloat(String(thick || '').replace(',', '.')) || 0;
+  if (!t) { const m = String(text).match(/(\d{1,2}(?:[.,]\d)?)\s*мм/i) || String(text).match(/\s(\d{1,2})\s*$/); if (m) t = parseFloat(m[1].replace(',', '.')); }
+  const base = norm(decorOf(text).replace(/\s\d{1,2}(?:[.,]\d)?\s*(мм)?\s*$/i, ''));
+  let decor = (BOARDS.find(b => norm(b.decor) === base) || {}).decor;
+  if (!decor) {
+    let r = searchDecors(base);
+    if (r.length > 1) {                       // «Дуб Сонома» → ДСП / ДВП / Столешница: берём ровно те же слова, ДСП в приоритете
+      const ws = JSON.stringify(baseWords(base).sort());
+      const same = r.filter(x => JSON.stringify(baseWords(x.decor).sort()) === ws);
+      r = same.length > 1 ? (same.filter(x => x.sheet === 'ДСП').length === 1 ? same.filter(x => x.sheet === 'ДСП') : same) : same;
+    }
+    if (r.length === 1) decor = r[0].decor;
+  }
+  if (!decor) return null;
+  let items = BOARDS.filter(b => b.decor === decor);
+  if (t) items = items.filter(b => b.t === t);
+  const ts = [...new Set(items.map(b => b.t))];
+  return { decor, item: ts.length === 1 ? (items.find(b => b.L) || items[0]) : null };
+}
+function autoEdge(m) {
+  if (m.edgeDecor || m.edgeNone) return;
+  const rec = recommendEdges(m.decor); if (!rec.length) return;
+  const d = rec[0].d, sz = edgeSizes(d);
+  m.edgeDecor = d; m.edgeSize = sz.includes('22х0,8') ? '22х0,8' : (sz[0] || ''); m.edgeItem = edgeFor(d, m.edgeSize) || null;
+}
+async function importExcel(input) {
+  const file = input.files && input.files[0]; input.value = '';
+  if (!file) return;
+  try {
+    await loadXLSX();
+    let wb;
+    if (file.name.toLowerCase().endsWith('.csv')) {
+      const buf = await file.arrayBuffer(); let text = new TextDecoder('utf-8').decode(buf);
+      if (text.includes('\ufffd')) { try { text = new TextDecoder('windows-1251').decode(buf); } catch (e) {} }
+      wb = XLSX.read(text, { type: 'string', raw: false });
+    } else wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+    const details = parseExcelRows(rows);
+    if (!details.length) { say('В файле не нашёл деталей.\n\nНужны колонки: Длина (или Высота), Ширина, Кол-во; по желанию Материал, Толщина, Кромка Д1 Д2 Ш1 Ш2.'); return; }
+    const report = [], byText = new Map();
+    for (const d of details) {
+      let mi = S.cur;
+      if (d.material) {
+        const key = norm(d.material) + '|' + d.thick;
+        if (!byText.has(key)) {
+          const hit = matchBoardText(d.material, d.thick);
+          let idx = S.mats.findIndex(x => hit && hit.item && x.item && x.item.name === hit.item.name);
+          if (idx < 0) {
+            const cur = S.mats[S.cur];
+            const m = (!cur.decor && !S.parts.some(p => p.m === S.cur)) ? cur : (S.mats.push(newMat()), S.mats[S.mats.length - 1]);
+            idx = S.mats.indexOf(m);
+            if (hit) { m.decor = hit.decor; m.item = hit.item; m.rotate = !NO_ROTATE.some(w => norm(hit.decor).includes(w)); autoEdge(m);
+                       report.push((hit.item ? '✓ ' : '⚠ ') + hit.decor + (hit.item ? '' : ' — выберите толщину')); }
+            else { m.pending = d.material; report.push('⚠ «' + d.material + '» — не нашёл, выберите материал'); }
+          }
+          byText.set(key, idx);
+        }
+        mi = byText.get(key);
+      }
+      S.parts.push({ m: mi, h: Math.round(d.h), w: Math.round(d.w), q: d.q, e: d.e, note: String(d.note || '').slice(0, 40) });
+    }
+    S.cur = Math.max(0, S.mats.findIndex(x => !x.item)) ;
+    if (S.cur < 0 || !S.mats[S.cur]) S.cur = 0;
+    render();
+    say(`Из файла добавлено деталей: ${details.length}.` + (report.length ? '\n\n' + report.join('\n') : ''));
+  } catch (e) { say('Не удалось прочитать файл: ' + e.message); }
 }
 
 // ───────── вставка текстом ─────────
