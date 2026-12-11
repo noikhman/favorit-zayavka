@@ -167,6 +167,24 @@ function searchDecors(q) {
   }
   return [...out.values()].slice(0, 30);
 }
+// похожие по написанию декоры (голос склеивает слова: «дубовикинг теплый» → «Дуб Викинг Тёплый»)
+const compact = (x) => (baseWords(x).join('') || norm(x)).replace(/[\s-]+/g, '');
+function similarity(a, b) {                       // 1 − расстояние Левенштейна / длина
+  if (!a || !b) return 0;
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0]; d[0] = i;
+    for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; }
+  }
+  return 1 - d[b.length] / Math.max(a.length, b.length);
+}
+function similarDecors(text, limit = 8) {
+  const q = compact(text); if (q.length < 4) return [];
+  const seen = new Map();
+  for (const b of BOARDS) if (!seen.has(b.decor)) seen.set(b.decor, { decor: b.decor, sheet: b.sheet, ts: new Set(), r: similarity(q, compact(b.decor)) });
+  for (const b of BOARDS) if (b.t) seen.get(b.decor).ts.add(b.t);
+  return [...seen.values()].filter(x => x.r >= 0.75).sort((a, b) => b.r - a.r).slice(0, limit);
+}
 function recommendEdges(boardDecor) {
   const decors = []; const seen = new Set();
   for (const e of EDGES) { const k = norm(e.decor); if (!seen.has(k)) { seen.add(k); decors.push(e.decor); } }
@@ -325,7 +343,8 @@ function render() {
 }
 function renderSearch() {
   const el = $('res'); if (!el) return;
-  const r = searchDecors(S.search);
+  let r = searchDecors(S.search);
+  if (!r.length) r = similarDecors(S.search);
   el.innerHTML = S.search.trim() ? (r.length ? `<div class="list">` + r.map(d =>
     `<button onclick='pickDecor(${JSON.stringify(d.decor)})'>${esc(d.decor)} <small>· ${esc(d.sheet)}${d.ts.size ? ' · ' + [...d.ts].sort((a, b) => a - b).join(', ') + ' мм' : ''}</small></button>`).join('') + `</div>`
     : `<p class="hint">Ничего не нашёл. Попробуйте одно слово: «сонома», «антрацит».</p>`) : '';
@@ -530,6 +549,10 @@ function matchBoardText(text, thick) {
       r = same.length > 1 ? (same.filter(x => x.sheet === 'ДСП').length === 1 ? same.filter(x => x.sheet === 'ДСП') : same) : same;
     }
     if (r.length === 1) decor = r[0].decor;
+    if (!decor) {
+      const sim = similarDecors(base);
+      if (sim.length && sim[0].r >= 0.9 && (sim.length === 1 || sim[0].r - sim[1].r >= 0.08)) decor = sim[0].decor;
+    }
   }
   if (!decor) return null;
   let items = BOARDS.filter(b => b.decor === decor);
@@ -602,7 +625,7 @@ function importFromHash() {
   try { localStorage.setItem('raskroy-voice-id', String(data.id)); } catch (e) {}
   let mi = S.cur;
   if (data.m) {
-    const text = String(data.m), matText = text.split(/[\s,]+кромк/i)[0];
+    const text = String(data.m), matText = text.split(/[\s,]+кромк/i)[0].replace(/\s*-\s*/g, ' ');
     const hit = matchBoardText(matText, '');
     const cur = S.mats[S.cur];
     const mat = (!cur.decor && !S.parts.some(p => p.m === S.cur)) ? cur : (S.mats.push(newMat()), S.mats[S.mats.length - 1]);
