@@ -78,8 +78,11 @@ const TRIM = 15;                       // торцовка, мм с каждой
 const NO_ROTATE = ['дуб','орех','ясень','бук','вяз','клен','клён','сосна','акация','венге','ольха','груша','вишня','тик','wood','вуд','текстур'];
 const MAX_BYTES = 4000;                // лимит Telegram sendData — 4096 байт
 
-const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData !== undefined ? Telegram.WebApp : null;
-const inTg = !!(tg && tg.initData);
+const tg = window.Telegram && Telegram.WebApp ? Telegram.WebApp : null;
+// Внутри Telegram platform = ios / android / tdesktop / macos / web…; в обычном браузере — 'unknown'.
+// initData для проверки не годится: при запуске с кнопки клавиатуры он может быть пустым.
+const inTg = !!(tg && tg.platform && tg.platform !== 'unknown');
+const say = (msg) => { if (inTg && tg.showAlert) tg.showAlert(msg); else alert(msg); };
 if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#8b1e2d'); tg.setBackgroundColor('#f1f2f6'); } catch (e) {} }
 
 // ───────── утилиты ─────────
@@ -339,11 +342,16 @@ function send() {
   if (problems().length) return;
   const data = JSON.stringify(payload());
   if (new TextEncoder().encode(data).length > MAX_BYTES) {
-    alert('Заявка слишком большая для одной отправки. Разделите её на две или пришлите Excel-файлом в чат.');
+    say('Заявка слишком большая для одной отправки. Разделите её на две или пришлите Excel-файлом в чат.');
     return;
   }
-  if (inTg) { try { localStorage.removeItem('raskroy-zayavka'); } catch (e) {} tg.sendData(data); }
-  else alert('Откройте приложение кнопкой в чате бота. Данные заявки:\n\n' + data);
+  if (!inTg) { alert('Откройте приложение кнопкой «📱 Оформить в приложении» в чате бота. Данные заявки:\n\n' + data); return; }
+  try {
+    tg.sendData(data);                                   // Telegram закрывает приложение и отдаёт заявку боту
+    try { localStorage.removeItem('raskroy-zayavka'); } catch (e) {}
+  } catch (e) {
+    say('Не получилось отправить: откройте приложение кнопкой «📱 Оформить в приложении» внизу чата бота (не из меню и не по ссылке).');
+  }
 }
 $('send').onclick = send;
 if (tg) tg.MainButton.onClick(send);
